@@ -1,5 +1,15 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Shared workout · Set by Set</title>
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Set by Set Timer · Shared workout</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Set by Set Timer">
+<meta property="og:title" content="Set by Set Timer · Shared workout">
+<meta property="og:description" content="Preview the sets, work intervals and rest times. Open the workout in Set by Set to save it and start training.">
+<meta property="og:image" content="https://hafideddine.github.io/setbyset/workout-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta property="og:image:alt" content="Set by Set workout timer showing a timed work interval">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101724;color:#f7fafc;font:16px/1.48 system-ui,sans-serif}main{max-width:490px;margin:auto;padding:32px 20px}header{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800}header svg{width:32px;height:36px}article{margin:30px 0 20px;padding:22px;background:#223147;border:1px solid #394961;border-radius:21px}small{color:#ffcc69;font-weight:700;letter-spacing:2px}h1{margin:8px 0 0;line-height:1.2;overflow-wrap:anywhere}p,footer{color:#bccadb;margin:8px 0 18px}footer{font-size:14px;text-align:center}a{color:inherit}a.btn{display:block;background:#ffcc69;color:#101724;font-weight:750;text-align:center;border-radius:14px;padding:15px;text-decoration:none;margin:12px 0}a.btn[hidden],[hidden]{display:none}#copy{width:100%;font:inherit;color:#eef5ff;background:none;border:1px solid #475970;padding:12px;border-radius:14px;margin-bottom:15px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 0;border-top:1px solid #394961;text-align:right}td:first-child,th:first-child{text-align:left}th{color:#bccadb;font-size:14px}td:nth-child(2){color:#92efc0}
 </style>
@@ -7,9 +17,13 @@
 <article><small>SHARED WORKOUT</small><h1 id="name">Workout unavailable</h1><p id="info">Ask the sender for a complete workout link.</p>
 <table hidden><thead><tr><th>Set</th><th>Work</th><th>Rest</th></tr></thead><tbody></tbody></table></article>
 <a class="btn" id="open" hidden>Open in Set by Set</a>
+<section id="install" hidden style="border-left:3px solid #ffcc69;padding:4px 14px;margin:20px 0">
+<strong>New to Set by Set?</strong>
+<p style="margin:6px 0">Install the app from Google Play. Then return to the message where you received this workout and <strong style="color:#ffda91">tap the same link again</strong>. The workout will load in Set by Set, ready to preview or save.</p>
+</section>
 <a class="btn" id="play" href="https://play.google.com/store/apps/details?id=com.setbyset.workouttimer">Get it on Google Play</a>
 <button id="copy" hidden>Copy workout link</button>
-<footer><p>After installing, tap the original link again to open your workout.</p><a href="privacy.html">Privacy policy</a></footer></main>
+<footer><a href="privacy.html">Privacy policy</a></footer></main>
 <script type="module">
 export const defaultReadySeconds = 5;
 
@@ -108,6 +122,7 @@ try {
    for(const item of [i+1,clock(work),i===sets.length-1?'—':clock(rest)]) row.insertCell().textContent=item;
  });
  el('table').hidden=false;
+ el('#install').hidden=false;
  const hash=new URLSearchParams({workout:encodeWorkoutLink(workout)}).toString();
  if (/Android/i.test(navigator.userAgent)) {
   el('#open').hidden=false;

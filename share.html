@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Shared workout · Set by Set</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101724;color:#f7fafc;font:16px/1.48 system-ui,sans-serif}main{max-width:490px;margin:auto;padding:32px 20px}header{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800}header svg{width:32px;height:36px}article{margin:30px 0 20px;padding:22px;background:#223147;border:1px solid #394961;border-radius:21px}small{color:#ffcc69;font-weight:700;letter-spacing:2px}h1{margin:8px 0 0;line-height:1.2;overflow-wrap:anywhere}p,footer{color:#bccadb;margin:8px 0 18px}footer{font-size:14px;text-align:center}a{color:inherit}a.btn{display:block;background:#ffcc69;color:#101724;font-weight:750;text-align:center;border-radius:14px;padding:15px;text-decoration:none;margin:12px 0}a.btn[hidden],[hidden]{display:none}#copy{width:100%;font:inherit;color:#eef5ff;background:none;border:1px solid #475970;padding:12px;border-radius:14px;margin-bottom:15px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 0;border-top:1px solid #394961;text-align:right}td:first-child,th:first-child{text-align:left}th{color:#bccadb;font-size:14px}td:nth-child(2){color:#92efc0}
+</style>
+<main><header><svg viewBox="0 0 32 36" fill="none" stroke="#ffcc69" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="20" r="13"/><path d="M16 3v4M12 3h8M26 10l2-2M10 15h1m4 0h7m-12 5h1m4 0h7m-12 5h1m4 0h7"/></svg>Set by Set</header>
+<article><small>SHARED WORKOUT</small><h1 id="name">Workout unavailable</h1><p id="info">Ask the sender for a complete workout link.</p>
+<table hidden><thead><tr><th>Set</th><th>Work</th><th>Rest</th></tr></thead><tbody></tbody></table></article>
+<a class="btn" id="open" hidden>Open in Set by Set</a>
+<a class="btn" id="play" href="https://play.google.com/store/apps/details?id=com.setbyset.workouttimer">Get it on Google Play</a>
+<button id="copy" hidden>Copy workout link</button>
+<footer><p>After installing, tap the original link again to open your workout.</p><a href="privacy.html">Privacy policy</a></footer></main>
+<script type="module">
+export const defaultReadySeconds = 5;
+
+export const example = {
+  id: 'full-body-hiit',
+  name: 'Full Body HIIT',
+  type: 'standard',
+  readySeconds: defaultReadySeconds,
+  sets: Array.from({ length: 8 }, () => ({ work: 40, rest: 20 })),
+};
+
+export function normalize(value) {
+  const name = typeof value?.name === 'string' ? value.name.trim() : '';
+  if (!name || name.length > 80 || !['standard', 'personalized'].includes(value.type)
+      || !Array.isArray(value.sets) || !value.sets.length || value.sets.length > 99) {
+    throw new Error('Enter a workout name and between 1 and 99 sets.');
+  }
+  const sets = value.sets.map((set) => {
+    if (!Number.isInteger(set?.work) || set.work < 1 || set.work > 3599
+        || !Number.isInteger(set.rest) || set.rest < 0 || set.rest > 3599) {
+      throw new Error('Enter whole seconds. Work must be 1–3599 and rest 0–3599.');
+    }
+    return { work: set.work, rest: set.rest };
+  });
+  if (value.type === 'standard' && sets.some(({ work, rest }) => work !== sets[0].work || rest !== sets[0].rest)) {
+    throw new Error('Standard workouts use the same timing for each set.');
+  }
+  const readySeconds = value.readySeconds === undefined ? defaultReadySeconds : value.readySeconds;
+  if (!Number.isInteger(readySeconds) || readySeconds < 0 || readySeconds > 3599) {
+    throw new Error('Enter a whole number between 0 and 3599 for Get ready.');
+  }
+  return { id: value.id ?? crypto.randomUUID(), name, type: value.type, readySeconds, sets };
+}
+
+export function phases({ sets, readySeconds = defaultReadySeconds }) {
+  let end = readySeconds;
+  const schedule = readySeconds ? [{ label: 'Get ready', seconds: readySeconds, end }] : [];
+  return schedule.concat(sets.flatMap(({ work, rest }, index) => {
+    const result = [{ label: 'Work', set: index + 1, seconds: work, end: end += work }];
+    if (index < sets.length - 1 && rest) {
+      result.push({ label: 'Rest', set: index + 1, seconds: rest, end: end += rest });
+    }
+    return result;
+  }));
+}
+
+export function encodeWorkoutLink(workout) {
+  const { name, type, readySeconds, sets } = normalize(workout);
+  const { work, rest } = sets[0];
+  const timings = type === 'standard'
+    ? `s${work}-r${rest}-nbset${sets.length}`
+    : 'sets' + sets.map(set => `${set.work}.${set.rest}`).join('_');
+  return `v1-${name}-gr${readySeconds}-${timings}`;
+}
+
+export function decodeWorkoutLink(payload) {
+  const invalid = () => new Error('This workout link is invalid or incomplete.');
+  if (typeof payload !== 'string' || payload.length > 4000) throw invalid();
+  const standard = /^v1-([\s\S]+)-gr(\d{1,4})-s(\d{1,4})-r(\d{1,4})-nbset([1-9]\d?)$/.exec(payload);
+  const personalized = /^v1-([\s\S]+)-gr(\d{1,4})-sets(\d{1,4}\.\d{1,4}(?:_\d{1,4}\.\d{1,4}){0,98})$/.exec(payload);
+  if (!standard && !personalized) throw invalid();
+  try {
+    if (standard) {
+      const [, name, ready, work, rest, count] = standard;
+      const sets = Array.from({ length: Number(count) }, () => ({ work: Number(work), rest: Number(rest) }));
+      return normalize({ name, type: 'standard', readySeconds: Number(ready), sets });
+    }
+    const [, name, ready, pairs] = personalized;
+    const sets = pairs.split('_').map(pair => {
+      const [work, rest] = pair.split('.').map(Number);
+      return { work, rest };
+    });
+    return normalize({ name, type: 'personalized', readySeconds: Number(ready), sets });
+  } catch {
+    throw invalid();
+  }
+}
+
+export function workoutSeconds(workout) {
+  return phases(workout).at(-1).end - (workout.readySeconds ?? defaultReadySeconds);
+}
+
+export function clock(seconds) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+window.addEventListener("hashchange", () => location.reload());
+const el = selector => document.querySelector(selector);
+try {
+ const workout=decodeWorkoutLink(new URLSearchParams(location.hash.slice(1)).get('workout'));
+ const {name,sets,readySeconds}=workout;
+ el('#name').textContent=name;
+ el('#info').textContent=sets.length+(sets.length===1?' set':' sets')+' · '+clock(workoutSeconds(workout))+' total · '+readySeconds+'s prep';
+ sets.forEach(({work,rest},i)=>{
+   const row=el('tbody').insertRow();
+   for(const item of [i+1,clock(work),i===sets.length-1?'—':clock(rest)]) row.insertCell().textContent=item;
+ });
+ el('table').hidden=false;
+ const hash=new URLSearchParams({workout:encodeWorkoutLink(workout)}).toString();
+ if (/Android/i.test(navigator.userAgent)) {
+  el('#open').hidden=false;
+  el('#open').href='intent://hafideddine.github.io/setbyset/share.html#'+hash+'#Intent;scheme=https;package=com.setbyset.workouttimer;S.browser_fallback_url='+encodeURIComponent(el('#play').href)+';end';
+ }
+ el('#copy').hidden=false;
+ el('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);el('#copy').textContent='Link copied'}catch{prompt('Copy workout link',location.href)}};
+} catch { /* Leave invalid links inactive. */ }
+</script></html>
